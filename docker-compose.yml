@@ -1,0 +1,181 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: autocontentai
+      POSTGRES_USER: ${DB_USER:-autoai}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-autoai_secret}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./shared/db/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autoai"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-autoai}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-autoai_secret}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  trend-discovery:
+    build:
+      context: .
+      dockerfile: services/trend-discovery/Dockerfile
+    ports:
+      - "8001:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  script-generation:
+    build:
+      context: .
+      dockerfile: services/script-generation/Dockerfile
+    ports:
+      - "8002:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  voice-generation:
+    build:
+      context: ./services/voice-generation
+      dockerfile: Dockerfile
+    ports:
+      - "8003:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  image-generation:
+    build:
+      context: ./services/image-generation
+      dockerfile: Dockerfile
+    ports:
+      - "8004:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  video-assembly:
+    build:
+      context: ./services/video-assembly
+      dockerfile: Dockerfile
+    ports:
+      - "8005:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  thumbnail-generator:
+    build:
+      context: ./services/thumbnail-generator
+      dockerfile: Dockerfile
+    ports:
+      - "8006:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seo-optimization:
+    build:
+      context: ./services/seo-optimization
+      dockerfile: Dockerfile
+    ports:
+      - "8007:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  publishing:
+    build:
+      context: ./services/publishing
+      dockerfile: Dockerfile
+    ports:
+      - "8008:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: ./services/scheduler
+      dockerfile: Dockerfile
+    ports:
+      - "8009:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  analytics:
+    build:
+      context: ./services/analytics
+      dockerfile: Dockerfile
+    ports:
+      - "8010:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification:
+    build:
+      context: ./services/notification
+      dockerfile: Dockerfile
+    ports:
+      - "8011:8000"
+    env_file: .env
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

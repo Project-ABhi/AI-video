@@ -1,0 +1,2 @@
+-r /app/shared/requirements.txt
+openai==1.58.1

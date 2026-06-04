@@ -1,0 +1,4 @@
+-r /app/shared/requirements.txt
+moviepy==1.0.3
+Pillow==11.1.0
+numpy==1.26.4
